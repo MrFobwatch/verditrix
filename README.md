@@ -6,12 +6,19 @@ A Pebble watchface with an animated X-shaped door that opens to reveal a complic
 
 - Animated X-half door that opens and closes with eased timing
 - Time displayed on the door faces while closed
-- Complications: date, battery, weather — tap to scroll between them
+- Complications: up to five from the Pebble app, plus date and watch battery — tap to scroll between them
 - Iris-close exit animation when the door closes
 - Sequence state machine: blink-in → hold → warning blink → close
 - Tap to open; subsequent taps scroll to the next complication and reset the hold timer
 - Rotating bezel nodes that advance with each complication scroll
-- Weather from the Pebble app's [weather plugin](https://developer.repebble.com/guides/plugins/), in the units set on the phone (Pebble app 2.0.0 or later)
+- Shows the readings you pick in the Pebble app (weather, calendar, phone battery, music and more) through its [plugins](https://developer.repebble.com/guides/plugins/); needs Pebble app 2.0.0 or later
+
+## Choosing complications
+
+- **Which readings, and their order:** in the Pebble app, under Settings → Plugins → Complications. Every watchface that supports complications shares this list.
+- **How many of them this face shows:** in this face's settings, which also turn the date and watch battery on or off.
+
+A reading that can't be read or has nothing to show is skipped, and the next one takes its place.
 
 ## Platform Support
 

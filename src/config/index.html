@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verditrix</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 17px/1.4 system-ui, sans-serif; margin: 0 auto; padding: 24px 20px; max-width: 30em; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; }
+  select { font: inherit; padding: 8px; }
+  input { width: 24px; height: 24px; accent-color: #00aa55; }
+  p { margin: 4px 0 20px; font-size: 15px; opacity: .75; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+</style>
+</head>
+<body>
+<h1>Complications</h1>
+<fieldset id="form" disabled>
+  <label>Show from the Pebble app
+    <select id="count">
+      <option value="0">None</option>
+      <option value="1">First 1</option>
+      <option value="2">First 2</option>
+      <option value="3">First 3</option>
+      <option value="4">First 4</option>
+      <option value="5">All 5</option>
+    </select>
+  </label>
+  <p>Choose which ones, and their order, in the Pebble app under Settings &rarr; Plugins &rarr; Complications.</p>
+  <label>Date <input type="checkbox" id="date"></label>
+  <label>Watch battery <input type="checkbox" id="battery"></label>
+</fieldset>
+<p id="status" role="status">Loading&hellip;</p>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+
+  function show(reply, done) {
+    if (!reply || !reply.settings) {
+      $('status').textContent = "Couldn't reach the watchface. Make sure it is showing on your watch, then reopen this page.";
+      return;
+    }
+    $('count').value = reply.settings.count;
+    $('date').checked = reply.settings.date;
+    $('battery').checked = reply.settings.battery;
+    $('form').disabled = false;
+    $('status').textContent = done;
+  }
+
+  function send(message, done) {
+    Pebble.sendMessage('pkjs', message).then(function (reply) { show(reply, done); });
+  }
+
+  $('form').addEventListener('change', function () {
+    send({ settings: {
+      count: Number($('count').value),
+      date: $('date').checked,
+      battery: $('battery').checked
+    } }, 'Saved.');
+  });
+
+  /* The watchface script may start after this page does */
+  var asked = false;
+  Pebble.addEventListener('ready', function (e) {
+    if (e.target !== 'pkjs' || asked) return;
+    asked = true;
+    send({}, '');
+  });
+  setTimeout(function () { if (!asked) show(null); }, 5000);
+</script>
+</body>
+</html>
