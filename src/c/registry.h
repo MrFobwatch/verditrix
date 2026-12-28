@@ -2,16 +2,25 @@
 #include "complication.h"
 
 /*
- * registry.h — owns the array of available complications.
+ * registry.h — owns the list of complications being shown.
  *
- * Adding a new complication is two steps:
+ * The list is the phone's slots, then the date, then the watch battery, each
+ * only when enabled. Readings from the phone need no new code here. To add a
+ * complication the watch supplies itself:
  *   1. Create src/c/comp_yourname.c with a Complication* global pointing to
- *      your concrete instance's super field, and extern-declare it here.
- *   2. Add &comp_yourname to the s_comps[] array in registry.c.
+ *      your concrete instance's super field, and extern-declare it in registry.c.
+ *   2. Add it to any_complication() and registry_configure() in registry.c.
  */
 
 void registry_init(void);
 void registry_deinit(void);
+
+/* Choose what is shown. Returns true, and goes back to the first complication,
+ * if that changed the list. */
+bool registry_configure(int slot_count, bool show_date, bool show_battery);
+
+/* How many complications are shown; can be 0. */
+int registry_count(void);
 
 /* Cycle to next complication. Caller is responsible for triggering redraw. */
 void registry_next(void);

@@ -21,17 +21,34 @@
     "watchapp": {
       "watchface": true
     },
+    "capabilities": [
+      "configurable"
+    ],
+    "configPage": "src/config/index.html",
     "usesPermissions": [
       {
         "name": "Location",
-        "reason": "To show the weather where you are",
+        "reason": "To show weather, if you pick a weather complication",
+        "required": false
+      },
+      {
+        "name": "Calendar",
+        "reason": "To show events, if you pick a calendar complication",
+        "required": false
+      },
+      {
+        "name": "ReadMusic",
+        "reason": "To show what is playing, if you pick a music complication",
         "required": false
       }
     ],
     "messageKeys": [
-      "TEMPERATURE",
-      "CONDITIONS",
-      "REQUEST_WEATHER"
+      "SLOT_COUNT",
+      "SLOT_VALUE[5]",
+      "SLOT_CAPTION[5]",
+      "SHOW_DATE",
+      "SHOW_BATTERY",
+      "REQUEST_UPDATE"
     ],
     "resources": {
       "media": []

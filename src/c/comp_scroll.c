@@ -104,6 +104,15 @@ void comp_scroll_trigger(int from_idx, int to_idx, CompScrollDoneCb cb) {
     animation_schedule(s_anim);
 }
 
+void comp_scroll_show(int idx) {
+    if (s_anim) { animation_unschedule(s_anim); s_anim = NULL; }
+    s_out_idx       = idx;
+    s_in_idx        = idx;
+    s_offset        = 0;
+    s_transitioning = false;
+    comp_scroll_mark_dirty();
+}
+
 void comp_scroll_mark_dirty(void) {
     if (s_layer) layer_mark_dirty(s_layer);
 }

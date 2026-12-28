@@ -26,6 +26,9 @@ void comp_scroll_deinit(void);
  */
 void comp_scroll_trigger(int from_idx, int to_idx, CompScrollDoneCb cb);
 
+/* Jump to a complication without animating, dropping any slide in progress. */
+void comp_scroll_show(int idx);
+
 void comp_scroll_mark_dirty(void);
 void comp_scroll_set_visible(bool visible);
 

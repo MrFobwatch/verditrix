@@ -25,14 +25,18 @@
 #include "registry.h"
 #include "comp_scroll.h"
 #include "comp_mask.h"
-
-
-/* comp_weather_set is declared here since comp_weather.c has no public header */
-void comp_weather_set(int temp, const char *cond);
+#include "comp_slot.h"
 
 static Window *s_window;
 static Layer  *s_bg_layer;
 static GRect   s_diamond_bounds;
+
+/* What to show. Slots arrive from the phone on every launch; the two toggles
+ * are remembered so they apply before the phone answers. */
+enum { PERSIST_SHOW_DATE = 1, PERSIST_SHOW_BATTERY = 2 };
+static int  s_slot_count   = 0;
+static bool s_show_date    = true;
+static bool s_show_battery = true;
 
 /* ============================================================
  * High-level sequence state machine.
@@ -192,9 +196,9 @@ static void on_tap(AccelAxisType axis, int32_t direction) {
         schedule_seq(BLINK_INTERVAL_MS);
     } else {
         /* Already open — trigger scroll to next complication */
-        int from = registry_current_idx();
-        int to   = registry_peek_next();
-        comp_scroll_trigger(from, to, on_scroll_done);
+        if (registry_count() > 1) {
+            comp_scroll_trigger(registry_current_idx(), registry_peek_next(), on_scroll_done);
+        }
         if (s_seq == SEQ_HOLD || s_seq == SEQ_WARN || s_seq == SEQ_WARN_WHITE) {
             cancel_seq_timer();
             s_seq = SEQ_HOLD;
@@ -218,30 +222,50 @@ static void on_tick(struct tm *t, TimeUnits changed) {
     registry_tick(t);
     comp_scroll_mark_dirty();
 
-    /* Request weather every 30 minutes */
+    /* Ask for the readings again every 30 minutes, in case an update was missed */
     if (t->tm_min % 30 == 0) {
         DictionaryIterator *iter;
         if (app_message_outbox_begin(&iter) == APP_MSG_OK) {
-            dict_write_uint8(iter, MESSAGE_KEY_REQUEST_WEATHER, 1);
+            dict_write_uint8(iter, MESSAGE_KEY_REQUEST_UPDATE, 1);
             app_message_outbox_send();
         }
     }
 }
 
 /* ============================================================
- * AppMessage — weather data in from phone.
+ * AppMessage — the whole set of readings and settings, in one message.
  * ============================================================ */
+
+/* MAX_SLOTS value + caption strings at full length, plus three integers */
+#define INBOX_SIZE 640
+
 static void inbox_received(DictionaryIterator *iter, void *ctx) {
-    Tuple *temp_t = dict_find(iter, MESSAGE_KEY_TEMPERATURE);
-    Tuple *cond_t = dict_find(iter, MESSAGE_KEY_CONDITIONS);
-    if (temp_t || cond_t) {
-        /* Pass INT32_MIN for temp when absent so comp_weather_set leaves it unchanged */
-        comp_weather_set(
-            temp_t ? (int)temp_t->value->int32 : INT32_MIN,
-            cond_t ? cond_t->value->cstring    : NULL
-        );
-        comp_scroll_mark_dirty();
+    Tuple *count_t   = dict_find(iter, MESSAGE_KEY_SLOT_COUNT);
+    Tuple *date_t    = dict_find(iter, MESSAGE_KEY_SHOW_DATE);
+    Tuple *battery_t = dict_find(iter, MESSAGE_KEY_SHOW_BATTERY);
+
+    if (count_t) {
+        s_slot_count = count_t->value->int32;
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            Tuple *value_t   = dict_find(iter, MESSAGE_KEY_SLOT_VALUE + i);
+            Tuple *caption_t = dict_find(iter, MESSAGE_KEY_SLOT_CAPTION + i);
+            comp_slot_set(i, value_t   ? value_t->value->cstring   : NULL,
+                             caption_t ? caption_t->value->cstring : NULL);
+        }
     }
+    if (date_t && s_show_date != (date_t->value->int32 != 0)) {
+        s_show_date = !s_show_date;
+        persist_write_bool(PERSIST_SHOW_DATE, s_show_date);
+    }
+    if (battery_t && s_show_battery != (battery_t->value->int32 != 0)) {
+        s_show_battery = !s_show_battery;
+        persist_write_bool(PERSIST_SHOW_BATTERY, s_show_battery);
+    }
+
+    if (registry_configure(s_slot_count, s_show_date, s_show_battery)) {
+        comp_scroll_show(registry_current_idx());
+    }
+    comp_scroll_mark_dirty();
 }
 
 /* ============================================================
@@ -261,7 +285,11 @@ static void window_load(Window *window) {
         diamond_size_h
     );
 
+    if (persist_exists(PERSIST_SHOW_DATE))    s_show_date    = persist_read_bool(PERSIST_SHOW_DATE);
+    if (persist_exists(PERSIST_SHOW_BATTERY)) s_show_battery = persist_read_bool(PERSIST_SHOW_BATTERY);
+
     registry_init();
+    registry_configure(s_slot_count, s_show_date, s_show_battery);
     time_t now = time(NULL);
     on_tick(localtime(&now), MINUTE_UNIT);
 
@@ -310,7 +338,7 @@ static void init(void) {
     accel_tap_service_subscribe(on_tap);
 
     app_message_register_inbox_received(inbox_received);
-    app_message_open(128, 128);
+    app_message_open(INBOX_SIZE, 64);
 }
 
 static void deinit(void) {
