@@ -1,49 +1,72 @@
-function getWeather() {
-  navigator.geolocation.getCurrentPosition(function(pos) {
-    var url = 'https://api.open-meteo.com/v1/forecast' +
-      '?latitude='  + pos.coords.latitude +
-      '&longitude=' + pos.coords.longitude +
-      '&current=temperature_2m,weather_code' +
-      '&temperature_unit=celsius';
+/*
+ * Weather comes from the Pebble app's weather plugin (weather/location), which
+ * handles location, fetching and refreshing. The watch only shows the result.
+ */
 
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', url);
-    xhr.onload = function() {
-      if (xhr.status !== 200) {
-        console.log('Weather API error: ' + xhr.status);
-        return;
-      }
-      var data;
-      try { data = JSON.parse(xhr.responseText); } catch(e) {
-        console.log('Weather parse error: ' + e);
-        return;
-      }
-      if (!data.current) { console.log('Weather: unexpected response shape'); return; }
-      var temp = Math.round(data.current.temperature_2m);
-      var code = data.current.weather_code;
+/* Plugin condition codes, as labels short enough for the diamond */
+var CONDITION_LABELS = {
+  sun:           'Clear',
+  partly_cloudy: 'Cloudy',
+  cloudy:        'Cloudy',
+  light_rain:    'Rain',
+  heavy_rain:    'Rain',
+  light_snow:    'Snow',
+  heavy_snow:    'Snow',
+  rain_and_snow: 'Sleet'
+};
 
-      var condition = 'Clear';
-      if      (code === 0)  condition = 'Clear';
-      else if (code <= 3)   condition = 'Cloudy';
-      else if (code <= 48)  condition = 'Fog';
-      else if (code <= 67)  condition = 'Rain';
-      else if (code <= 77)  condition = 'Snow';
-      else if (code <= 82)  condition = 'Showers';
-      else if (code <= 99)  condition = 'T-Storm';
+var latest = null;  /* last reading, re-sent whenever the watch asks */
 
-      Pebble.sendAppMessage({
-        'TEMPERATURE': temp,
-        'CONDITIONS':  condition
-      });
-    };
-    xhr.onerror = function() { console.log('Weather network error'); };
-    xhr.send();
-  }, function(err) {
-    console.log('Location error: ' + err.message);
+function textOf(property) {
+  if (!property) return '';
+  var shape = property.shortText || property.longText;
+  return shape ? shape.text : '';
+}
+
+function sendWeather() {
+  if (!latest) return;
+  Pebble.sendAppMessage(latest, null, function() {
+    console.log('Weather: watch did not accept the reading');
   });
 }
 
-Pebble.addEventListener('ready', function() { getWeather(); });
+function onWeather(envelope) {
+  var place = envelope.instances && envelope.instances[0];
+  if (!place) { console.log('Weather: no locations'); return; }
+
+  var props = place.properties;
+  var message = {};
+
+  /* Any property or shape can be missing; the watch keeps its old value then */
+  if (props.temperature && props.temperature.numericValue) {
+    message.TEMPERATURE = Math.round(props.temperature.numericValue.value);
+  }
+  var condition = CONDITION_LABELS[textOf(props.condition_code)] || textOf(props.condition);
+  if (condition) message.CONDITIONS = condition;
+
+  if (!Object.keys(message).length) return;
+  latest = message;
+  sendWeather();
+}
+
+function subscribeToWeather() {
+  if (!Pebble.subscribeToSource) {
+    console.log('Weather: this version of the Pebble app has no plugins');
+    return;
+  }
+  Pebble.subscribeToSource({
+    category:   'weather',
+    item:       'location',
+    properties: ['temperature', 'condition', 'condition_code'],
+    onData:     onWeather,
+    /* The subscription stays open after an error, so the next update may succeed */
+    onError:    function(err) {
+      console.log('Weather plugin error: ' + err.code + ' ' + err.message);
+    }
+  });
+}
+
+Pebble.addEventListener('ready', subscribeToWeather);
 Pebble.addEventListener('appmessage', function(e) {
-  if (e.payload['REQUEST_WEATHER']) getWeather();
+  if (e.payload.REQUEST_WEATHER) sendWeather();
 });

@@ -4,12 +4,14 @@
 typedef struct {
     Complication super;
     int  temp;
+    bool has_temp;
     char conditions[32];
 } WeatherComplication;
 
 static void w_init(Complication *base) {
     WeatherComplication *self = (WeatherComplication *)base;
     self->temp = 0;
+    self->has_temp = false;
     self->conditions[0] = '\0';
 }
 
@@ -25,7 +27,11 @@ static void w_draw(Complication *base, GContext *ctx, GRect bounds) {
     int u  = (bounds.size.w < bounds.size.h ? bounds.size.w : bounds.size.h) / 10;
 
     char temp_str[8];
-    snprintf(temp_str, sizeof(temp_str), "%d\xc2\xb0", self->temp);
+    if (self->has_temp) {
+        snprintf(temp_str, sizeof(temp_str), "%d\xc2\xb0", self->temp);
+    } else {
+        snprintf(temp_str, sizeof(temp_str), "--");
+    }
 
     GFont temp_font = fonts_get_system_font(FONT_KEY_LECO_42_NUMBERS);
     GFont cond_font = fonts_get_system_font(FONT_KEY_GOTHIC_28_BOLD);
@@ -57,6 +63,9 @@ static WeatherComplication s_instance = {
 Complication *comp_weather = &s_instance.super;
 
 void comp_weather_set(int temp, const char *cond) {
-    if (temp != INT32_MIN) s_instance.temp = temp;
+    if (temp != INT32_MIN) {
+        s_instance.temp = temp;
+        s_instance.has_temp = true;
+    }
     if (cond) snprintf(s_instance.conditions, sizeof(s_instance.conditions), "%s", cond);
 }
