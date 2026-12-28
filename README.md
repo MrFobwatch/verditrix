@@ -11,7 +11,7 @@ A Pebble watchface with an animated X-shaped door that opens to reveal a complic
 - Sequence state machine: blink-in → hold → warning blink → close
 - Tap to open; subsequent taps scroll to the next complication and reset the hold timer
 - Rotating bezel nodes that advance with each complication scroll
-- Weather via phone GPS + [Open-Meteo](https://open-meteo.com/) (no API key required)
+- Weather from the Pebble app's [weather plugin](https://developer.repebble.com/guides/plugins/), in the units set on the phone (Pebble app 2.0.0 or later)
 
 ## Platform Support
 
@@ -22,7 +22,7 @@ A Pebble watchface with an animated X-shaped door that opens to reveal a complic
 
 ## Building
 
-Requires the [Pebble SDK](https://developer.rebble.io/developer.pebble.com/sdk/index.html).
+Requires the [Pebble SDK](https://developer.repebble.com/sdk/) 4.44 or later.
 
 ```bash
 pebble build

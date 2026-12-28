@@ -21,6 +21,13 @@
     "watchapp": {
       "watchface": true
     },
+    "usesPermissions": [
+      {
+        "name": "Location",
+        "reason": "To show the weather where you are",
+        "required": false
+      }
+    ],
     "messageKeys": [
       "TEMPERATURE",
       "CONDITIONS",
